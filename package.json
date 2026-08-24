@@ -12,9 +12,14 @@
     "dev": "turbo dev",
     "build": "turbo build",
     "start": "turbo start",
-    "lint": "turbo lint"
+    "lint": "turbo lint",
+    "deploy:backend": "npx vercel --cwd backend --prod --yes",
+    "deploy:frontend": "npx vercel --cwd frontend --prod --yes",
+    "deploy": "npm run build && npm run deploy:backend && npm run deploy:frontend",
+    "prepare": "husky"
   },
   "devDependencies": {
+    "husky": "^9.1.7",
     "turbo": "^2.4.4"
   }
 }
