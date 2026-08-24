@@ -15,9 +15,6 @@ import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 // Load environment variables from .env file (if running locally)
 dotenv.config();
 
-// Connect to MongoDB Atlas via Mongoose
-connectDB();
-
 const app = express();
 const PORT = process.env.PORT || 5000;
 
@@ -32,8 +29,22 @@ app.use(express.json());
 
 // Serverless DB connection assurance middleware
 app.use(async (req, res, next) => {
-  await connectDB();
-  next();
+  // Skip DB check on root healthcheck endpoint
+  if (req.path === '/') {
+    return next();
+  }
+
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    console.error('Database connection failed for request:', req.path, error.message);
+    res.status(503).json({
+      success: false,
+      message: 'Database connection failed. Please ensure MongoDB Atlas Network Access allows connections from anywhere (0.0.0.0/0).',
+      error: error.message
+    });
+  }
 });
 
 // Root endpoint: GET /
@@ -60,6 +71,7 @@ app.use(errorHandler);
 
 // Only listen on port when running standalone / locally (not inside Vercel serverless environment)
 if (!process.env.VERCEL) {
+  connectDB().catch(console.error);
   app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
   });

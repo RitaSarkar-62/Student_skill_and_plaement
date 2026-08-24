@@ -1,34 +1,36 @@
 import mongoose from 'mongoose';
 
-let isConnected = false;
+let cachedPromise = null;
 
 /**
- * Connect to MongoDB Atlas via Mongoose
- * Includes connection caching for serverless environments (Vercel)
+ * Connect to MongoDB Atlas via Mongoose with cached promise for serverless environments (Vercel)
  */
 const connectDB = async () => {
-  // If already connected, reuse existing connection
-  if (isConnected || mongoose.connection.readyState === 1) {
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
+
+  if (cachedPromise) {
+    return cachedPromise;
+  }
+
+  const mongoUri = process.env.MONGO_URI;
+
+  if (!mongoUri || mongoUri === 'YOUR_MONGODB_CONNECTION_STRING') {
+    console.warn('⚠️  [MongoDB] MONGO_URI is not configured in environment variables.');
     return;
   }
 
-  try {
-    const mongoUri = process.env.MONGO_URI;
+  cachedPromise = mongoose.connect(mongoUri, {
+    serverSelectionTimeoutMS: 5000,
+    bufferCommands: false,
+  }).catch(err => {
+    cachedPromise = null;
+    console.error(`MongoDB connection error: ${err.message}`);
+    throw err;
+  });
 
-    if (!mongoUri || mongoUri === 'YOUR_MONGODB_CONNECTION_STRING') {
-      console.log('⚠️  [MongoDB] MONGO_URI is not configured in environment variables.');
-      return;
-    }
-
-    const conn = await mongoose.connect(mongoUri, {
-      serverSelectionTimeoutMS: 5000,
-    });
-
-    isConnected = conn.connections[0].readyState === 1;
-    console.log(`MongoDB connected successfully to host: ${conn.connection.host}`);
-  } catch (error) {
-    console.error(`MongoDB connection error: ${error.message}`);
-  }
+  return cachedPromise;
 };
 
 export default connectDB;
